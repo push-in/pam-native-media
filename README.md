@@ -28,7 +28,7 @@ pam composer require pushinbr/pam-native-media
 pam doctor --fix
 ```
 
-Composer resolves the package and updates the normal `composer.json` and `composer.lock`; `pam doctor --fix` refreshes the generated native integration. The package is a PAM Native plugin (module `media`, view `media.camera`); nothing is added to `pam-native.json`. Use `pam packages` to inspect availability. New to PAM? Follow the [five-minute PAM Native setup](https://push-in.github.io/pam-docs/native/overview/) once (`pam init my-app --template native`).
+Composer resolves the package and updates the normal `composer.json` and `composer.lock`; `pam doctor --fix` refreshes the generated native integration. The package is a PAM Native plugin (module `media`, view `media.camera`); nothing is added to `pam-native.json`. Use `pam packages` to inspect availability. New to PAM? Follow the [five-minute PAM Native setup](https://pamphp.com/native/overview/) once (`pam init my-app --template native`).
 
 <a id="quick-example"></a>
 ## <picture><img src=".github/assets/icons/code.svg" width="22" height="22" alt=""></picture> Quick example
@@ -151,8 +151,8 @@ On macOS, run the focused sizing and sandbox checks with `swiftc ios/Sources/Med
 - [API reference](docs/api-reference.md)
 - [A real example: Zé Chat](docs/zechat-example.md)
 - [Runnable demo app](example/README.md)
-- [PAM Native overview](https://push-in.github.io/pam-docs/native/overview/)
-- [Plugin and native capability model](https://push-in.github.io/pam-docs/native/plugins/)
+- [PAM Native overview](https://pamphp.com/native/overview/)
+- [Plugin and native capability model](https://pamphp.com/native/plugins/)
 - [Changelog](CHANGELOG.md)
 - [Report an issue](https://github.com/push-in/pam-native-media/issues): security vulnerabilities go through the repository security policy or GitHub private vulnerability reporting, not a public issue
 
@@ -170,6 +170,6 @@ PAM runs PHP natively on servers, desktops and phones. This repository is one pi
 | --- | --- | --- | --- |
 | the runtime and CLI | native desktop apps in PHP | native Android and iOS apps in PHP | every official package and plugin |
 
-<sub>Docs: [push-in.github.io/pam-docs](https://push-in.github.io/pam-docs/introduction/) · [Issues](https://github.com/push-in/pam-native-media/issues)</sub>
+<sub>Docs: [pamphp.com](https://pamphp.com/introduction/) · [Issues](https://github.com/push-in/pam-native-media/issues)</sub>
 
 <p align="center"><sub><a href="LICENSE">Apache License 2.0</a> · Made in Brazil by Pushin</sub></p>

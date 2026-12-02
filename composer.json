@@ -1,6 +1,10 @@
 {
     "name": "pushinbr/pam-native-media",
     "description": "Native media inspection, image processing, video transcoding, thumbnails and embedded camera capture for PAM Native.",
+    "homepage": "https://pamphp.com/packages/native-media/",
+    "support": {
+        "docs": "https://pamphp.com/packages/native-media/"
+    },
     "type": "pam-native-plugin",
     "license": "Apache-2.0",
     "require": {
