@@ -1,5 +1,59 @@
 # Changelog
 
+## 0.7.4 - 2026-11-17
+
+- Android 7.0/7.1 support: the plugin declares minSdk 24 and every newer Android API it uses has a version check and fallback. Requires PAM Native 1.53.1 or later.
+
+## 0.7.3 - 2026-11-01
+
+- iOS: `Ready` informa `hasFlash` e `hasTorch` da lente ativa (`AVCaptureDevice`), de novo a cada troca de lente.
+- Android: `Ready` informa `hasTorch` (= unidade de flash, `FLASH_INFO_AVAILABLE`).
+- PHP: `CameraLens::$hasTorch` (false para hosts antigos).
+
+## 0.7.2 - 2026-10-29
+
+- Android: foco por toque opcional e comando PHP `focusAt()` com medição AF/AE/AWB.
+- Android: preview COMPATIBLE quando o host ou ancestral exige recorte arredondado.
+- Android: `Ready` informa `hasFlash` junto aos limites efetivos de zoom; PHP preserva hosts antigos.
+- Contratos PHP e JVM para coordenadas, revisões e capacidades.
+
+
+## 0.7.1 - 2026-10-28
+
+- iOS tests: the media library and view capture tests import the PamNative
+  core with `@testable`, since they exercise core helpers (`WireMap`,
+  `PamPhotoAssetURI`, `FilesModule`) that stay internal; the plugin tests
+  did not compile as their own Swift module. No change to the plugin code.
+
+## 0.7.0
+
+- Owns the optional media library and capture capability extracted from the 1.46 core.
+- Preserves PHP aliases and native contracts during migration.
+
+
+## 0.6.2 - 2026-10-28
+
+- Android `CameraView`: a view created with `enabled=false` (hosts that gate
+  the camera on its permission) never bound the camera when `enabled` turned
+  true: black preview and no camera client in `dumpsys media.camera`. Enabling
+  now binds; disabling (outside a recording) unbinds, so a hidden camera does
+  not keep the device open.
+- iOS `CameraView` follows the same rule: the capture session starts only
+  when `enabled` is true (the permission prompt waits for it too) and
+  `enabled=false` stops the session and removes its inputs and photo/movie
+  outputs, so the camera indicator turns off. A recording in progress is
+  finished and delivered first. Released and deallocated views also free
+  their inputs and outputs. Contract: `tests/ios-camera-session`.
+
+## 0.6.1 - 2026-10-26
+
+- iOS: `CameraViewFactory` compiles again with Xcode 26. Inside the
+  `Dictionary` helper, `max(1, v)` resolved to the instance method
+  `Sequence.max` instead of the global function, so every app that linked the
+  plugin failed to build for iOS. The clamps now call `Swift.max` explicitly.
+  Verified in the 24-plugin iOS certification package (iPhone 17 Pro
+  Simulator, iOS 26.5). No API, protocol or Android change.
+
 ## 0.6.0 - 2026-10-14
 
 - Add opt-in native pinch zoom to `CameraView` (`pinchZoom()`, property
