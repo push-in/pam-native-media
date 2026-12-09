@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Android: the plugin no longer declares `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`
+  and `READ_EXTERNAL_STORAGE`. Google Play's photo and video permissions policy lets an app targeting Android 13+
+  declare `READ_MEDIA_IMAGES` or `READ_MEDIA_VIDEO` only when broad gallery access is its core function, and the
+  plugin put them in every app that installed it, including apps that only use the camera, transcoding or
+  `MediaLibrary::save()`. It keeps `CAMERA`, `RECORD_AUDIO` and `WRITE_EXTERNAL_STORAGE` (capped at Android 9 by the
+  PAM CLI).
+- Android: `MediaLibrary::assets()`, `albums()` and `thumbnail()` in an app that does not declare the gallery lines
+  fail with a configuration error that names them (`MediaLibrary needs android.permission.READ_MEDIA_IMAGES and ...`),
+  and so does a call for a kind the app does not declare (`MediaPickerType::Video` with only `READ_MEDIA_IMAGES`),
+  instead of an empty page.
+- The Android module has a standalone Gradle harness (`android/`) for compiling, linting and its JVM and instrumented
+  tests; `MediaLibraryInstrumentedTest` lists an image the app saved and checks the configuration errors.
+
+### Upgrading
+
+1. An app that lists the gallery with `MediaLibrary` adds `android.permission.READ_MEDIA_IMAGES`,
+   `android.permission.READ_MEDIA_VIDEO`, `android.permission.READ_MEDIA_VISUAL_USER_SELECTED` and
+   `android.permission.READ_EXTERNAL_STORAGE` (only the kinds it lists) to `android.permissions` in its
+   `pam-native.json`, and on Google Play sends the declaration. See "Gallery access" in the README.
+2. An app that only lets the user pick photos or videos can use the core `Files::pick()` / `Files::pickMany()`
+   (the system photo picker), which needs no permission.
+3. Apps that do not use `MediaLibrary` need no change; their Android build loses the four permissions.
+
 ## 0.7.4 - 2026-11-17
 
 - Android 7.0/7.1 support: the plugin declares minSdk 24 and every newer Android API it uses has a version check and fallback. Requires PAM Native 1.53.1 or later.

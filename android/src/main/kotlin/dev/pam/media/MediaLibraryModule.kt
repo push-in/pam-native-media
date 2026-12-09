@@ -19,11 +19,21 @@ import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONArray
 import org.json.JSONObject
 
-class MediaLibraryModule(private val context: Context) : NativeModule, AutoCloseable {
+/**
+ * @param declaredPermissions null reads the application's manifest; tests
+ *        pass the permissions an application declares.
+ */
+class MediaLibraryModule(
+    private val context: Context,
+    private val declaredPermissions: Set<String>? = null,
+) : NativeModule, AutoCloseable {
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "pam-media-library").apply { isDaemon = true }
     }
     private val closed = AtomicBoolean()
+
+    /** What the application's manifest requests; it cannot change while the process runs. */
+    private val declared: Set<String> by lazy { declaredPermissions ?: manifestPermissions() }
 
     override fun invoke(method: String, payload: ByteArray, completion: ModuleCompletion) {
         if (method == "save") {
@@ -36,6 +46,16 @@ class MediaLibraryModule(private val context: Context) : NativeModule, AutoClose
         }
         if (method != "assets" && method != "albums" && method != "thumbnail") {
             completion.failure("Unknown media-library method $method")
+            return
+        }
+        val sdk = Build.VERSION.SDK_INT
+        val missing = if (method == "thumbnail") {
+            MediaLibraryAccess.missingForThumbnail(sdk, declared::contains)
+        } else {
+            MediaLibraryAccess.missing(requestedType(payload), sdk, declared::contains)
+        }
+        if (missing.isNotEmpty()) {
+            completion.failure(MediaLibraryAccess.notDeclared(missing, sdk))
             return
         }
         if (!hasMediaPermission()) {
@@ -236,11 +256,17 @@ class MediaLibraryModule(private val context: Context) : NativeModule, AutoClose
             }
         }.getOrNull()
 
-    private fun declaresPermission(permission: String): Boolean = runCatching {
+    private fun declaresPermission(permission: String): Boolean = permission in declared
+
+    private fun manifestPermissions(): Set<String> = runCatching {
         @Suppress("DEPRECATION")
         context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
-            .requestedPermissions.orEmpty().contains(permission)
-    }.getOrDefault(false)
+            .requestedPermissions.orEmpty().toSet()
+    }.getOrDefault(emptySet())
+
+    /** The `MediaPickerType` an `assets` or `albums` call lists; a payload that does not decode fails later. */
+    private fun requestedType(payload: ByteArray): Long =
+        runCatching { WireMap.decode(payload).integer("type", TYPE_MEDIA) }.getOrDefault(TYPE_MEDIA)
 
     private fun assets(payload: ByteArray): ByteArray {
         check(!closed.get()) { "Media-library module is closed" }
