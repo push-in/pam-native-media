@@ -77,6 +77,8 @@ Paths are relative to the PAM file sandbox; PHP never holds pixel data and outpu
 
 Only `CameraView` uses the camera and microphone: request `PermissionKind::Camera`/`Microphone` before enabling the view. Other plugins that declare the same iOS keys (`pam-native-webrtc`, `pam-native-camera`) use the same strings, because the CLI rejects conflicting values.
 
+Android dependencies: CameraX `1.6.1` (`camera-camera2`, `camera-lifecycle`, `camera-view`, `camera-video`), Media3 `1.10.1` (`media3-common`, `media3-effect`, `media3-transformer`) and ExifInterface `1.4.2`. iOS frameworks: `AVFoundation`, `CoreGraphics`, `CoreMedia`, `CoreVideo`, `ImageIO`, `UniformTypeIdentifiers`, `Photos`, `UIKit`.
+
 The plugin declares no permission to read the gallery. Camera, transcoding, the image pipeline, thumbnails of app files, view capture and `MediaLibrary::save()` work without one.
 
 <a id="gallery-access"></a>
@@ -119,8 +121,6 @@ A call for a kind the app does not declare (`MediaPickerType::Video` with only `
 2. An app that lists the gallery with `MediaLibrary` adds the lines from [Gallery access](#gallery-access) to `pam-native.json`, and on Google Play sends the declaration.
 3. Without them, `MediaLibrary` fails with the configuration error above instead of reading the gallery.
 4. An app that only lets the user pick photos or videos can drop its `MediaLibrary` grid for `Files::pick()` / `Files::pickMany()` from the core, and needs no permission.
-
-Android dependencies: CameraX `1.6.1` (`camera-camera2`, `camera-lifecycle`, `camera-view`, `camera-video`), Media3 `1.10.1` (`media3-common`, `media3-effect`, `media3-transformer`) and ExifInterface `1.4.2`. iOS frameworks: `AVFoundation`, `CoreGraphics`, `CoreMedia`, `CoreVideo`, `ImageIO`, `UniformTypeIdentifiers`, `Photos`, `UIKit`.
 
 <a id="what-you-can-build"></a>
 ## <picture><img src=".github/assets/icons/sparkle.svg" width="22" height="22" alt=""></picture> What you can build
@@ -172,7 +172,7 @@ Full API: [docs/api-reference.md](docs/api-reference.md).
 
 | `pushinbr/pam-native-media` | `pushinbr/pam-native` | Android | iOS |
 | --- | --- | --- | --- |
-| 0.8.x (current manifest) | `>=1.53.1 <2.0.0` | API 24+ | 15+ (gallery permissions declared by the app) |
+| 0.8.x (current manifest) | `>=1.53.1 <2.0.0` | API 24+ (gallery permissions declared by the app) | 15+ |
 | 0.7.4 | `>=1.53.1 <2.0.0` | API 24+ | 15+ |
 | 0.7.0 to 0.7.3 | `>=1.46.0 <2.0.0` | API 26+ | 15+ |
 | 0.5.x | `>=1.0.35 <2.0.0` (tested with 1.14.x) | API 26+ | 15+ (transcode, image pipeline, batches) |
