@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.pam.nativeapp.modules.ModuleResultStatus
@@ -58,7 +59,7 @@ class MediaLibraryInstrumentedTest {
 
     @Test
     fun anAppWithTheReadmeLinesListsTheImageItSaved() {
-        // Android 8-9 saves through WRITE_EXTERNAL_STORAGE and an activity; the CI emulator is API 34.
+        // Android 9 and older save through WRITE_EXTERNAL_STORAGE and an activity; the CI emulator is API 34.
         assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
         val module = module(null)
         writePng("media-library-test/gallery.png")
@@ -77,15 +78,17 @@ class MediaLibraryInstrumentedTest {
         saved += Uri.parse(item.getString("uri"))
         val id = item.getString("id")
 
-        val (status, values) = call(
-            module,
-            "assets",
-            mapOf("type" to WireValue.Integer(MediaLibraryModule.TYPE_IMAGE), "limit" to WireValue.Integer(200)),
-        )
-        assertEquals(values.toString(), ModuleResultStatus.SUCCESS, status)
-        val listed = JSONArray(values.text("items")).objects().firstOrNull { it.getString("id") == id }
-        assertTrue("the saved image is not in the first page", listed != null)
-        assertEquals("image/png", listed!!.getString("mimeType"))
+        // MediaProvider fills the size (the gallery lists only size > 0) when it scans the published file.
+        val listed = eventually("the saved image is not in the first page") {
+            val (status, values) = call(
+                module,
+                "assets",
+                mapOf("type" to WireValue.Integer(MediaLibraryModule.TYPE_IMAGE), "limit" to WireValue.Integer(200)),
+            )
+            assertEquals(values.toString(), ModuleResultStatus.SUCCESS, status)
+            JSONArray(values.text("items")).objects().firstOrNull { it.getString("id") == id }
+        }
+        assertEquals("image/png", listed.getString("mimeType"))
         assertEquals(ALBUM, listed.getString("albumTitle"))
 
         val (albumStatus, albumValues) = call(
@@ -170,6 +173,16 @@ class MediaLibraryInstrumentedTest {
             WireMap.decode(payload)
         } else {
             mapOf("message" to WireValue.Text(String(payload)))
+        }
+    }
+
+    /** Polls [probe] until it returns a value, for state MediaProvider updates on its own thread. */
+    private fun <T : Any> eventually(message: String, probe: () -> T?): T {
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (true) {
+            probe()?.let { return it }
+            assertTrue(message, SystemClock.uptimeMillis() < deadline)
+            SystemClock.sleep(100)
         }
     }
 
