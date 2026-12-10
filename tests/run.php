@@ -2,7 +2,7 @@
 declare(strict_types=1);
 $packageAutoload=dirname(__DIR__).'/vendor/autoload.php';if(is_file($packageAutoload))require$packageAutoload;
 $roots=['Pam\\Native\\Media\\'=>dirname(__DIR__).'/src/','Pam\\Native\\Testing\\'=>dirname(__DIR__,2).'/pam-native-testing/src/','Pam\\Native\\'=>dirname(__DIR__,2).'/../pam-native/packages/native/src/'];spl_autoload_register(static function(string $c)use($roots):void{foreach($roots as$p=>$r)if(str_starts_with($c,$p)){$f=$r.str_replace('\\','/',substr($c,strlen($p))).'.php';if(is_file($f))require$f;return;}});
-use Pam\Native\Internal\Wire;use Pam\Native\Media\CameraEventKind;use Pam\Native\Media\CameraFacing;use Pam\Native\Media\CameraFlashMode;use Pam\Native\Media\CameraMode;use Pam\Native\Media\CameraView;use Pam\Native\Media\Media;use Pam\Native\Media\MediaKind;use Pam\Native\Media\ThumbnailFormat;use Pam\Native\Testing\NativeTestHarness;
+use Pam\Native\Internal\Wire;use Pam\Native\Media\CameraEventKind;use Pam\Native\Media\CameraFacing;use Pam\Native\Media\CameraFlashMode;use Pam\Native\Media\CameraMode;use Pam\Native\Media\CameraView;use Pam\Native\Media\Media;use Pam\Native\Media\MediaKind;use Pam\Native\Media\ThumbnailFormat;use Pam\Native\Testing\NativeTestHarness;use Pam\Native\Media\MediaLibrary;use Pam\Native\MediaPickerType;use Pam\Native\Diagnostics\ErrorReporter;
 $tests=[];$test=static function(string$n,Closure$f)use(&$tests):void{$tests[$n]=$f;};
 $test('maps typed probe metadata',static function():void{$fake=NativeTestHarness::install();$fake->succeed('media','probe',['kind'=>3,'mimeType'=>'video/mp4','bytes'=>2048,'width'=>1920,'height'=>1080,'durationMillis'=>3200,'orientationDegrees'=>0]);$info=null;(new Media())->probe('media/a.mp4',static function($v)use(&$info):void{$info=$v;});if($info?->kind!==MediaKind::Video||$info->durationMillis!==3200)throw new RuntimeException('metadata mismatch');NativeTestHarness::uninstall();});
 $test('sends thumbnail policies as integer contract',static function():void{$fake=NativeTestHarness::install();$fake->succeed('media','thumbnail',['path'=>'thumbs/a.jpg']);$path=null;(new Media())->thumbnail('media/a.mp4','thumbs/a.jpg',640,360,static function($v)use(&$path):void{$path=$v;});$payload=Wire::decodeMap($fake->lastCall()->payload);if($path!=='thumbs/a.jpg'||$payload['format']!==1||$payload['quality']!==85)throw new RuntimeException('thumbnail contract mismatch');NativeTestHarness::uninstall();});
@@ -144,5 +144,86 @@ $test('Ready exposes flash capabilities and legacy hosts remain compatible', sta
         throw new RuntimeException('Flash and zoom capabilities mismatch');
     }
     if ((new Pam\Native\Media\CameraLens(CameraFacing::Back, 1.0, 8.0))->hasFlash) throw new RuntimeException('Legacy lens construction changed');
+});
+$galleryPermissions = static function (string $text): array {
+    preg_match_all('/android\.permission\.(?:READ_MEDIA_[A-Z_]+|READ_EXTERNAL_STORAGE)/', $text, $matches);
+    $permissions = array_values(array_unique($matches[0]));
+    sort($permissions);
+
+    return $permissions;
+};
+$test('the plugin declares no gallery permission: apps that list the gallery opt in', static function (): void {
+    $manifest = json_decode((string) file_get_contents(dirname(__DIR__).'/pam-native.plugin.json'), true, flags: JSON_THROW_ON_ERROR);
+    $permissions = $manifest['android']['permissions'];
+    $expected = ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO', 'android.permission.WRITE_EXTERNAL_STORAGE'];
+    if ($permissions !== $expected) {
+        throw new RuntimeException('Android permissions changed: '.implode(', ', $permissions));
+    }
+    // The Gradle harness lints with the permissions applications get.
+    preg_match_all('/android:name="([^"]+)"/', (string) file_get_contents(dirname(__DIR__).'/android/src/main/AndroidManifest.xml'), $harness);
+    if ($harness[1] !== $expected) {
+        throw new RuntimeException('android/src/main/AndroidManifest.xml does not mirror pam-native.plugin.json');
+    }
+});
+$test('the README lines are what MediaLibrary checks, and the instrumented tests run with them', static function () use ($galleryPermissions): void {
+    $root = dirname(__DIR__);
+    $readme = (string) file_get_contents($root.'/README.md');
+    if (preg_match('/<a id="gallery-access"><\/a>.*?```json\n(.*?)```/s', $readme, $block) !== 1) {
+        throw new RuntimeException('README has no gallery-access JSON block');
+    }
+    $lines = json_decode($block[1], true, flags: JSON_THROW_ON_ERROR)['android']['permissions'];
+    sort($lines);
+    $expected = [
+        'android.permission.READ_EXTERNAL_STORAGE',
+        'android.permission.READ_MEDIA_IMAGES',
+        'android.permission.READ_MEDIA_VIDEO',
+        'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
+    ];
+    if ($lines !== $expected) {
+        throw new RuntimeException('README gallery lines: '.implode(', ', $lines));
+    }
+    $checked = $galleryPermissions(str_replace('Manifest.permission.', 'android.permission.', (string) file_get_contents($root.'/android/src/main/kotlin/dev/pam/media/MediaLibraryAccess.kt')));
+    if (array_diff($checked, $lines) !== [] || $checked === []) {
+        throw new RuntimeException('MediaLibrary checks a line the README does not give: '.implode(', ', array_diff($checked, $lines)));
+    }
+    if ($galleryPermissions((string) file_get_contents($root.'/android/src/androidTest/AndroidManifest.xml')) !== $lines) {
+        throw new RuntimeException('The instrumented tests do not run as an app with the README lines');
+    }
+});
+$test('the configuration error reaches PHP as the native module sends it', static function (): void {
+    $error = 'MediaLibrary needs android.permission.READ_MEDIA_IMAGES and android.permission.READ_MEDIA_VIDEO: add them to "android.permissions" in pam-native.json, with android.permission.READ_EXTERNAL_STORAGE for Android 12 and older';
+    $readme = (string) file_get_contents(dirname(__DIR__).'/README.md');
+    if (!str_contains($readme, $error)) {
+        throw new RuntimeException('README does not document the configuration error');
+    }
+    $fake = NativeTestHarness::install();
+    try {
+        $fake->fail('media-library', 'assets', $error);
+        $seen = null;
+        MediaLibrary::assets(MediaPickerType::Media, static function (): void {
+            throw new RuntimeException('a page was delivered');
+        }, failure: static function (string $message) use (&$seen): void {
+            $seen = $message;
+        });
+        if ($seen !== $error) {
+            throw new RuntimeException('failure closure got: '.var_export($seen, true));
+        }
+        // Without a failure closure the RuntimeException reaches the app's error reporter (the dev overlay).
+        $reported = [];
+        $subscription = ErrorReporter::listen(static function (Throwable $error) use (&$reported): void {
+            $reported[] = $error;
+        });
+        $fake->fail('media-library', 'albums', $error);
+        MediaLibrary::albums(MediaPickerType::Image, static function (): void {
+            throw new LogicException('albums were delivered');
+        });
+        ErrorReporter::unsubscribe($subscription);
+        if (count($reported) !== 1 || !$reported[0] instanceof RuntimeException || $reported[0]->getMessage() !== $error) {
+            throw new RuntimeException('reported: '.implode(' | ', array_map(static fn (Throwable $e): string => $e::class.': '.$e->getMessage(), $reported)));
+        }
+        $fake->assertSatisfied();
+    } finally {
+        NativeTestHarness::uninstall();
+    }
 });
 $failed=0;foreach($tests as$n=>$f){try{$f();fwrite(STDOUT,"PASS $n\n");}catch(Throwable$e){$failed++;fwrite(STDERR,"FAIL $n: {$e->getMessage()}\n");}}fwrite(STDOUT,count($tests)." tests, $failed failures\n");exit($failed?1:0);

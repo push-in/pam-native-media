@@ -28,6 +28,10 @@ final class MediaLibrary
     }
 
     /**
+     * On Android the app declares the gallery permissions of the kinds it
+     * lists in pam-native.json (README, "Gallery access"); without them
+     * the call fails with a configuration error that names the missing lines.
+     *
      * @param Closure(MediaAssetPage): void $callback
      * @param null|Closure(string): void $failure native failures (no
      *        permission, closed module) instead of an exception
@@ -154,8 +158,8 @@ final class MediaLibrary
     /**
      * Saves a private image or video into the shared photo library.
      *
-     * Android 10+ needs no permission. Android 8-9 asks for
-     * WRITE_EXTERNAL_STORAGE, which the app must declare in pam-native.json.
+     * Android 10+ needs no permission. Android 9 and older ask for
+     * WRITE_EXTERNAL_STORAGE, which the plugin declares (capped at Android 9).
      * iOS requests add-only Photos access.
      *
      * @param null|Closure(MediaAsset): void $callback
