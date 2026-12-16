@@ -1,5 +1,5 @@
 import XCTest
-@testable import PamNativeMedia
+@testable import PamPlugin0PushinbrPamNativeMedia
 @testable import PamNative
 
 final class MediaLibraryModuleTests: XCTestCase {
