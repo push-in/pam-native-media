@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Android: CameraX 1.6.1 → 1.7.0 (`camera-camera2`, `camera-lifecycle`, `camera-view`,
+  `camera-video`), together with `pushinbr/pam-native-camera` and `pushinbr/pam-native-scanner`, so
+  an app that installs more than one of them runs the CameraX version each was tested with. No code
+  change.
+
 ## 0.8.0 - 2026-12-10
 
 ### Changed
