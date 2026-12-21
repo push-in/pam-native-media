@@ -23,6 +23,13 @@ enum MediaSandboxPath {
         }
         return target
     }
+
+    /// The private file `MediaLibrary.save` hands to Photos: an existing
+    /// regular file under `rootURL`, symlinks resolved, so a link inside the
+    /// sandbox cannot export a file from outside it.
+    static func savableFile(_ path: String, under rootURL: URL) -> URL? {
+        try? resolve(path, under: rootURL, mustExist: true)
+    }
 }
 
 private enum MediaSandboxPathError: Error { case invalidPath, notFound }

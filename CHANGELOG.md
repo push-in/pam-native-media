@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- iOS: `MediaLibrary::save()` resolves symlinks before handing the file to Photos, like the rest of the plugin on iOS
+  and Android already did. A symlink inside the private files that pointed outside them (for example one extracted
+  from a third-party archive) used to pass the check, and the file it pointed to was added to the user's photo
+  library. The path now also follows the Android rules: no `.` or `..` components, and a directory is refused.
+
 ## 0.8.0 - 2026-12-10
 
 ### Changed
