@@ -259,10 +259,8 @@ public final class MediaLibraryModule: NativeModule {
         let path = text(values, "path")
         let album = text(values, "album").trimmingCharacters(in: .whitespaces)
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("pam-files", isDirectory: true).standardizedFileURL
-        let file = base.appendingPathComponent(path).standardizedFileURL
-        guard !path.isEmpty, !path.hasPrefix("/"), file.path.hasPrefix(base.path + "/"),
-              FileManager.default.fileExists(atPath: file.path) else {
+            .appendingPathComponent("pam-files", isDirectory: true)
+        guard let file = MediaSandboxPath.savableFile(path, under: base) else {
             completion(.failure, Data("File does not exist".utf8))
             return
         }

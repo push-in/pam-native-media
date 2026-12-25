@@ -44,6 +44,30 @@ final class MediaLibraryModuleTests: XCTestCase {
         registry.close()
     }
 
+    func testSaveRejectsASymlinkThatLeavesThePrivateFiles() throws {
+        let files = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("pam-files", isDirectory: true)
+        let outside = FileManager.default.temporaryDirectory.appendingPathComponent("pam-media-\(UUID().uuidString).jpg")
+        let link = files.appendingPathComponent("pam-media-link-\(UUID().uuidString).jpg")
+        try FileManager.default.createDirectory(at: files, withIntermediateDirectories: true)
+        try Data([0xFF, 0xD8]).write(to: outside)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outside)
+        defer {
+            try? FileManager.default.removeItem(at: link)
+            try? FileManager.default.removeItem(at: outside)
+        }
+        let completed = expectation(description: "symlinked file refused before Photos")
+        MediaLibraryModule().invoke(
+            method: "save",
+            payload: try WireMap.encode(["path": .text(link.lastPathComponent), "mimeType": .text("image/jpeg")])
+        ) { status, payload in
+            XCTAssertEqual(status, .failure)
+            XCTAssertEqual(String(decoding: payload, as: UTF8.self), "File does not exist")
+            completed.fulfill()
+        }
+        wait(for: [completed], timeout: 1)
+    }
+
     func testFilesRejectsAnUnavailablePhotoAsset() throws {
         let module = FilesModule()
         let completed = expectation(description: "missing photo asset rejected")

@@ -33,4 +33,21 @@ for rejected in ["../outside/file.jpg", "linked/file.jpg", "/tmp/file.jpg"] {
         fatalError("Accepted escaping path: \(rejected)")
     } catch {}
 }
-print("9 iOS media sizing and sandbox checks passed")
+
+// MediaLibrary.save (#989): only an existing regular file of the sandbox, with
+// symlinks resolved, reaches Photos.
+let privateFile = sandbox.appendingPathComponent("photo.jpg")
+try Data([0xFF, 0xD8]).write(to: privateFile)
+let secret = outside.appendingPathComponent("secret.jpg")
+try Data([0xFF, 0xD8]).write(to: secret)
+try FileManager.default.createDirectory(at: sandbox.appendingPathComponent("album"), withIntermediateDirectories: true)
+try FileManager.default.createSymbolicLink(at: sandbox.appendingPathComponent("escape.jpg"), withDestinationURL: secret)
+try FileManager.default.createSymbolicLink(at: sandbox.appendingPathComponent("alias.jpg"), withDestinationURL: privateFile)
+for rejected in ["escape.jpg", "linked/secret.jpg", "album", "missing.jpg", "album/../photo.jpg",
+                 "../outside/secret.jpg", "/tmp/photo.jpg", ""] {
+    precondition(MediaSandboxPath.savableFile(rejected, under: sandbox) == nil, "save accepted \(rejected)")
+}
+let resolvedSandbox = sandbox.standardizedFileURL.resolvingSymlinksInPath().path
+precondition(MediaSandboxPath.savableFile("photo.jpg", under: sandbox)?.path == resolvedSandbox + "/photo.jpg")
+precondition(MediaSandboxPath.savableFile("alias.jpg", under: sandbox)?.path == resolvedSandbox + "/photo.jpg")
+print("19 iOS media sizing and sandbox checks passed")
